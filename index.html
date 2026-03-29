@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MOVE-MENT Boks App</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            color: #1f2937;
+            padding: 20px;
+        }
+        .app {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            background: white;
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+        }
+        .header h1 {
+            margin: 0 0 8px;
+        }
+        .sub {
+            color: #6b7280;
+            margin: 0;
+        }
+        .top-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+        }
+        .card h2, .card h3 {
+            margin-top: 0;
+        }
+        .date-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        input[type="date"] {
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid #d1d5db;
+            font-size: 14px;
+        }
+        button {
+            border: none;
+            border-radius: 10px;
+            padding: 10px 14px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .btn-dark { background: #111827; color: white; }
+        .btn-green { background: #16a34a; color: white; }
+        .btn-red { background: #dc2626; color: white; }
+        .btn-gray { background: #e5e7eb; color: #111827; }
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .stats {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+        .stat {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 12px;
+            min-width: 140px;
+        }
+        .members {
+            display: grid;
+            gap: 14px;
+        }
+        .member {
+            background: white;
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+        }
+        .member-top {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: start;
+            flex-wrap: wrap;
+        }
+        .member-name {
+            font-size: 20px;
+            font-weight: 700;
+            margin: 0 0 8px;
+        }
+        .badges {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+        .badge {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .badge-blue { background: #dbeafe; color: #1d4ed8; }
+        .badge-green { background: #dcfce7; color: #166534; }
+        .badge-red { background: #fee2e2; color: #991b1b; }
+        .badge-yellow { background: #fef3c7; color: #92400e; }
+        .member-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+        ul {
+            margin: 10px 0 0;
+            padding-left: 18px;
+        }
+        .empty {
+            color: #6b7280;
+            font-style: italic;
+        }
+        @media (max-width: 800px) {
+            .top-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="header">
+        <h1>MOVE-MENT Boks Aanwezigheid</h1>
+        <p class="sub">Coach: Raf</p>
+    </div>
+
+    <div class="top-grid">
+        <div class="card">
+            <h2>Training plannen</h2>
+            <div class="date-row">
+                <label for="lessonDate"><strong>Lesdatum:</strong></label>
+                <input type="date" id="lessonDate">
+                <button class="btn-dark" onclick="resetSelectedLesson()">Reset gekozen les</button>
+            </div>
+            <div class="stats">
+                <div class="stat">
+                    <strong>Gekozen datum</strong>
+                    <div id="chosenDateText">-</div>
+                </div>
+                <div class="stat">
+                    <strong>Aanwezig</strong>
+                    <div id="presentCount">0</div>
+                </div>
+                <div class="stat">
+                    <strong>Afwezig</strong>
+                    <div id="absentCount">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Aanwezig vandaag</h2>
+            <ul id="presentList"></ul>
+        </div>
+    </div>
+
+    <div class="members" id="members"></div>
+</div>
+
+<script>
+    const STORAGE_KEY = "movement_boks_app_v2";
+
+    const defaultData = {
+        selectedDate: getToday(),
+        members: [
+            { id: 1, name: "Alex", credits: 4, paid: true },
+            { id: 2, name: "Daisy", credits: 7, paid: false },
+            { id: 3, name: "Silvie", credits: 7, paid: true },
+            { id: 4, name: "Bianca", credits: 8, paid: true }
+        ],
+        attendanceByDate: {}
+    };
+
+    let appData = loadData();
+
+    function getToday() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, "0");
+        const day = String(now.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+    }
+
+    function loadData() {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return structuredClone(defaultData);
+
+        try {
+            const parsed = JSON.parse(saved);
+            return {
+                selectedDate: parsed.selectedDate || getToday(),
+                members: Array.isArray(parsed.members) ? parsed.members : structuredClone(defaultData.members),
+                attendanceByDate: parsed.attendanceByDate || {}
+            };
+        } catch {
+            return structuredClone(defaultData);
+        }
+    }
+
+    function saveData() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    }
+
+    function getAttendanceForDate(date) {
+        if (!appData.attendanceByDate[date]) {
+            appData.attendanceByDate[date] = {};
+        }
+        return appData.attendanceByDate[date];
+    }
+
+    function getStatus(memberId) {
+        const attendance = getAttendanceForDate(appData.selectedDate);
+        return attendance[memberId] || "none";
+    }
+
+    function setStatus(memberId, newStatus) {
+        const attendance = getAttendanceForDate(appData.selectedDate);
+        const member = appData.members.find(m => m.id === memberId);
+        const currentStatus = attendance[memberId] || "none";
+
+        if (!member) return;
+        if (currentStatus === newStatus) return;
+
+        if (newStatus === "present") {
+            if (member.credits <= 0) {
+                alert(member.name + " heeft geen credits meer.");
+                return;
+            }
+            if (currentStatus !== "present") {
+                member.credits -= 1;
+            }
+            attendance[memberId] = "present";
+        }
+
+        if (newStatus === "absent") {
+            if (currentStatus === "present") {
+                member.credits += 1;
+            }
+            attendance[memberId] = "absent";
+        }
+
+        if (newStatus === "none") {
+            if (currentStatus === "present") {
+                member.credits += 1;
+            }
+            delete attendance[memberId];
+        }
+
+        saveData();
+        render();
+    }
+
+    function resetSelectedLesson() {
+        if (!confirm("Ben je zeker dat je de gekozen les wilt resetten?")) return;
+
+        const date = appData.selectedDate;
+        const attendance = getAttendanceForDate(date);
+
+        Object.keys(attendance).forEach(memberIdString => {
+            const memberId = Number(memberIdString);
+            const member = appData.members.find(m => m.id === memberId);
+            if (!member) return;
+
+            if (attendance[memberId] === "present") {
+                member.credits += 1;
+            }
+        });
+
+        appData.attendanceByDate[date] = {};
+        saveData();
+        render();
+    }
+
+    function formatDate(dateString) {
+        if (!dateString) return "-";
+        const [year, month, day] = dateString.split("-");
+        return `${day}/${month}/${year}`;
+    }
+
+    function renderPresentList() {
+        const list = document.getElementById("presentList");
+        list.innerHTML = "";
+
+        const presentMembers = appData.members.filter(m => getStatus(m.id) === "present");
+
+        if (presentMembers.length === 0) {
+            list.innerHTML = `<li class="empty">Nog niemand aanwezig op ${formatDate(appData.selectedDate)}.</li>`;
+            return;
+        }
+
+        presentMembers.forEach(member => {
+            const li = document.createElement("li");
+            li.textContent = member.name;
+            list.appendChild(li);
+        });
+    }
+
+    function renderStats() {
+        const statuses = appData.members.map(m => getStatus(m.id));
+        const present = statuses.filter(s => s === "present").length;
+        const absent = statuses.filter(s => s === "absent").length;
+
+        document.getElementById("chosenDateText").textContent = formatDate(appData.selectedDate);
+        document.getElementById("presentCount").textContent = present;
+        document.getElementById("absentCount").textContent = absent;
+    }
+
+    function renderMembers() {
+        const container = document.getElementById("members");
+        container.innerHTML = "";
+
+        appData.members.forEach(member => {
+            const status = getStatus(member.id);
+            const statusText =
+                status === "present" ? "Aanwezig" :
+                    status === "absent" ? "Afwezig" :
+                        "Nog niet gekozen";
+
+            const statusBadgeClass =
+                status === "present" ? "badge-green" :
+                    status === "absent" ? "badge-red" :
+                        "badge-yellow";
+
+            const paymentText = member.paid ? "Betaald" : "Nog open";
+            const paymentClass = member.paid ? "badge-green" : "badge-red";
+
+            const card = document.createElement("div");
+            card.className = "member";
+
+            card.innerHTML = `
+        <div class="member-top">
+          <div>
+            <p class="member-name">${member.name}</p>
+            <div class="badges">
+              <span class="badge badge-blue">Credits: ${member.credits}</span>
+              <span class="badge ${paymentClass}">${paymentText}</span>
+              <span class="badge ${statusBadgeClass}">Status: ${statusText}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="member-actions">
+          <button class="btn-green"
+            onclick="setStatus(${member.id}, 'present')"
+            ${status === "present" || member.credits === 0 ? "disabled" : ""}>
+            Aanwezig
+          </button>
+
+          <button class="btn-red"
+            onclick="setStatus(${member.id}, 'absent')"
+            ${status === "absent" ? "disabled" : ""}>
+            Afwezig
+          </button>
+
+          <button class="btn-gray"
+            onclick="setStatus(${member.id}, 'none')"
+            ${status === "none" ? "disabled" : ""}>
+            Wissen
+          </button>
+        </div>
+      `;
+
+            container.appendChild(card);
+        });
+    }
+
+    function handleDateChange(value) {
+        appData.selectedDate = value;
+        saveData();
+        render();
+    }
+
+    function render() {
+        document.getElementById("lessonDate").value = appData.selectedDate;
+        renderStats();
+        renderPresentList();
+        renderMembers();
+    }
+
+    document.getElementById("lessonDate").addEventListener("change", function () {
+        handleDateChange(this.value);
+    });
+
+    render();
+</script>
+</body>
+</html>
